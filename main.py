@@ -1,0 +1,4 @@
+import ironiq
+
+ironiq.main()
+
