@@ -46,6 +46,11 @@ BMU_PRECOND_INACTIVE_STATUS = 0x01
 BMU_PRECOND_CHECKING_STATUS = 0x05
 BMU_PRECOND_ACTIVE_STATUS = 0x15
 
+BAT_TEMP_FRAME_ID = 0x152
+BAT_TEMP_COLDEST_CELL_INDEX = 0
+BAT_TEMP_HOTTEST_CELL_INDEX = 1
+
+
 # Buttons
 BOT_BUTTON_PIN = 0  # GPIO pin for the BOT button (left one)
 KEY_BUTTON_PIN = 14  # GPIO pin for the KEY button (right one)
@@ -84,21 +89,35 @@ def init_ui():
     command_label.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
     command_label.set_width(220)
     command_label.set_text("Ready")
-    command_label.align(lv.ALIGN.TOP_MID, 0, 64)
+    command_label.align(lv.ALIGN.TOP_MID, 0, 58)
+
+    temp_title = lv.label(scr)
+    temp_title.set_style_text_font(lv.font_montserrat_16, 0)
+    temp_title.set_style_text_color(lv.color_make(130, 150, 170), 0)
+    temp_title.set_text("Battery temp")
+    temp_title.align(lv.ALIGN.TOP_MID, 0, 100)
+
+    temp_label = lv.label(scr)
+    temp_label.set_style_text_font(lv.font_montserrat_20, 0)
+    temp_label.set_style_text_color(lv.color_make(210, 220, 235), 0)
+    temp_label.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+    temp_label.set_width(220)
+    temp_label.set_text("Waiting...")
+    temp_label.align(lv.ALIGN.TOP_MID, 0, 122)
 
     bmu_title = lv.label(scr)
     bmu_title.set_style_text_font(lv.font_montserrat_16, 0)
     bmu_title.set_style_text_color(lv.color_make(130, 150, 170), 0)
     bmu_title.set_text("BMU status")
-    bmu_title.align(lv.ALIGN.TOP_MID, 0, 124)
+    bmu_title.align(lv.ALIGN.TOP_MID, 0, 142)
 
     bmu_label = lv.label(scr)
-    bmu_label.set_style_text_font(lv.font_montserrat_24, 0)
+    bmu_label.set_style_text_font(lv.font_montserrat_20, 0)
     bmu_label.set_style_text_color(lv.color_make(210, 220, 235), 0)
     bmu_label.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
     bmu_label.set_width(220)
     bmu_label.set_text("Waiting...")
-    bmu_label.align(lv.ALIGN.TOP_MID, 0, 148)
+    bmu_label.align(lv.ALIGN.TOP_MID, 0, 160)
 
     bot_indicator = lv.label(scr)
     bot_indicator.set_style_text_font(lv.font_montserrat_20, 0)
@@ -106,7 +125,7 @@ def init_ui():
     bot_indicator.set_text("B")
     bot_indicator.align(lv.ALIGN.BOTTOM_LEFT, 8, -8)
 
-    return command_label, bmu_label
+    return command_label, temp_label, bmu_label
 
 
 def set_status(label, text, color):
@@ -284,13 +303,38 @@ def update_precond_status(payload, status_label):
         return status_byte
 
 
+def update_battery_temp(payload, temp_label):
+    if len(payload) < 2:
+        print("Received battery temperature message with insufficient length:", list(bytes(payload)))
+        return
+
+    coldest_cell_temp = payload[BAT_TEMP_COLDEST_CELL_INDEX]
+    hottest_cell_temp = payload[BAT_TEMP_HOTTEST_CELL_INDEX]
+    set_status(
+        temp_label,
+        "{}C / {}C".format(coldest_cell_temp, hottest_cell_temp),
+        lv.color_make(255, 184, 77),
+    )
+    print(
+        "Battery temperatures - Coldest cell: {}C, Hottest cell: {}C".format(
+            coldest_cell_temp,
+            hottest_cell_temp,
+        )
+    )
+
+
 def main():
     can = init_can()
-    command_label, bmu_label = init_ui()
+    command_label, temp_label, bmu_label = init_ui()
     set_status(
         command_label,
         "Ready\nPress B",
         lv.color_make(210, 220, 235),
+    )
+    set_status(
+        temp_label,
+        "Waiting for\ntemp frames",
+        lv.color_make(165, 190, 215),
     )
     set_status(
         bmu_label,
@@ -302,6 +346,9 @@ def main():
 
     precond_starting = False
     bmu_status = None
+    nav_bmu_filter = True
+    switch_filter_timeout = 5 # seconds 
+    t = time.time()
     while True:
         bot_is_pressed = BOT_BUTTON.value() == 0
         if bot_is_pressed and not bot_was_pressed:
@@ -315,6 +362,19 @@ def main():
                 print("BOT button pressed starting precond")
         bot_was_pressed = bot_is_pressed
 
+        if time.time() - t > switch_filter_timeout:
+            if nav_bmu_filter:
+                _configure_filter(can, BAT_TEMP_FRAME_ID, 0x7FF)  # switch to single filter for battery temp
+                print("Switched CAN filter to listen for battery temperature frames")
+                nav_bmu_filter = False
+                switch_filter_timeout = 1
+            else:
+                _configure_dual_filter(can, BMU_FRAME_ID, NAV_FRAME_ID)  # ensure we're listening for BMU and NAV frames during precond process
+                print("Using dual CAN filter for BMU and NAV frames")
+                nav_bmu_filter = True
+                switch_filter_timeout = 5
+            t = time.time()
+
         if can.any():
             frame_id, is_extended, is_rtr, payload = can.recv()
             print("Received CAN message: ID={:03X} ext={} rtr={} data={}".format(
@@ -327,6 +387,14 @@ def main():
                 spoof_payload[-3:] = bytearray(NAV_SPOOF_PAYLOAD)
                 can.send(list(spoof_payload), NAV_FRAME_ID)
                 print("Sent spoofed NAV message to maintain precond")
+            if frame_id == BAT_TEMP_FRAME_ID:
+                update_battery_temp(payload, temp_label)
+                # only need one temp frame to update, switch back to BMU/NAV filter to reduce noise
+                _configure_dual_filter(can, BMU_FRAME_ID, NAV_FRAME_ID)
+                print("Switched CAN filter back to BMU/NAV after receiving battery temp frame")
+                nav_bmu_filter = True
+                switch_filter_timeout = 5
+                t = time.time()
         time.sleep_ms(1)
 
 
