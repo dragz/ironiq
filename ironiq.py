@@ -395,6 +395,12 @@ def main():
                 frame_id, is_extended, is_rtr, list(bytes(payload))))
             if frame_id == BMU_FRAME_ID:
                 bmu_status = update_precond_status(payload, bmu_label)
+                if _bmu_requests_stop(bmu_status):
+                    set_status(
+                        command_label,
+                        "Press B to stop",
+                        lv.color_make(210, 220, 235),
+                    )
             if precond_starting and frame_id == NAV_FRAME_ID and _bmu_is_not_active(bmu_status):
                 # Spoof NAV messages to keep preconditioning active
                 spoof_payload = bytearray(payload)
