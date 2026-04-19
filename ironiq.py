@@ -49,6 +49,9 @@ BMU_PRECOND_ACTIVE_STATUS = 0x15
 BAT_TEMP_FRAME_ID = 0x152
 BAT_TEMP_COLDEST_CELL_INDEX = 0
 BAT_TEMP_HOTTEST_CELL_INDEX = 1
+BAT_TARGET_TEMP_C = 21
+
+BAT_HEATING_RATE = 15/45 # Based on measurements, the battery heats up from 6C to 21C in about 40 minutes with the preconditioning active
 
 
 # Buttons
@@ -106,7 +109,7 @@ def init_ui():
     command_label.set_text("Ready")
 
     temp_title = lv.label(content)
-    temp_title.set_style_text_font(lv.font_montserrat_16, 0)
+    temp_title.set_style_text_font(lv.font_montserrat_20, 0)
     temp_title.set_style_text_color(lv.color_make(130, 150, 170), 0)
     temp_title.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
     temp_title.set_width(lv.pct(100))
@@ -118,6 +121,13 @@ def init_ui():
     temp_label.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
     temp_label.set_width(lv.pct(100))
     temp_label.set_text("Waiting...")
+
+    temp_eta_label = lv.label(content)
+    temp_eta_label.set_style_text_font(lv.font_montserrat_20, 0)
+    temp_eta_label.set_style_text_color(lv.color_make(165, 190, 215), 0)
+    temp_eta_label.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
+    temp_eta_label.set_width(lv.pct(100))
+    temp_eta_label.set_text("Heating ETA...")
 
     bmu_title = lv.label(content)
     bmu_title.set_style_text_font(lv.font_montserrat_16, 0)
@@ -139,7 +149,7 @@ def init_ui():
     bot_indicator.set_text("B")
     bot_indicator.align(lv.ALIGN.BOTTOM_LEFT, 8, -8)
 
-    return command_label, temp_label, bmu_label
+    return command_label, temp_label, temp_eta_label, bmu_label
 
 
 def set_status(label, text, color):
@@ -317,7 +327,7 @@ def update_precond_status(payload, status_label):
         return status_byte
 
 
-def update_battery_temp(payload, temp_label):
+def update_battery_temp(payload, temp_label, temp_eta_label):
     if len(payload) < 2:
         print("Received battery temperature message with insufficient length:", list(bytes(payload)))
         return
@@ -329,6 +339,19 @@ def update_battery_temp(payload, temp_label):
         "{}C / {}C".format(coldest_cell_temp, hottest_cell_temp),
         lv.color_make(255, 184, 77),
     )
+    if coldest_cell_temp >= BAT_TARGET_TEMP_C:
+        set_status(
+            temp_eta_label,
+            "At or above {}C".format(BAT_TARGET_TEMP_C),
+            lv.color_make(80, 235, 120),
+        )
+    else:
+        minutes_to_target = int((BAT_TARGET_TEMP_C - coldest_cell_temp) / BAT_HEATING_RATE + 0.5)
+        set_status(
+            temp_eta_label,
+            "~{} min to {}C".format(minutes_to_target, BAT_TARGET_TEMP_C),
+            lv.color_make(165, 190, 215),
+        )
     print(
         "Battery temperatures - Coldest cell: {}C, Hottest cell: {}C".format(
             coldest_cell_temp,
@@ -339,20 +362,25 @@ def update_battery_temp(payload, temp_label):
 
 def main():
     can = init_can()
-    command_label, temp_label, bmu_label = init_ui()
+    command_label, temp_label, temp_eta_label, bmu_label = init_ui()
     set_status(
         command_label,
-        "Ready\nPress B",
+        "Start precond\nPress B",
         lv.color_make(210, 220, 235),
     )
     set_status(
         temp_label,
-        "Waiting for\ntemp frames",
+        "Waiting...",
+        lv.color_make(165, 190, 215),
+    )
+    set_status(
+        temp_eta_label,
+        "Waiting...",
         lv.color_make(165, 190, 215),
     )
     set_status(
         bmu_label,
-        "Waiting for\nBMU frames",
+        "Waiting...",
         lv.color_make(165, 190, 215),
     )
     print("CAN initialized, waiting for messages...")
@@ -398,7 +426,7 @@ def main():
                 if _bmu_requests_stop(bmu_status):
                     set_status(
                         command_label,
-                        "Press B to stop",
+                        "Press B to stop precond",
                         lv.color_make(210, 220, 235),
                     )
             if precond_starting and frame_id == NAV_FRAME_ID and _bmu_is_not_active(bmu_status):
@@ -408,7 +436,7 @@ def main():
                 can.send(list(spoof_payload), NAV_FRAME_ID)
                 print("Sent spoofed NAV message to maintain precond")
             if frame_id == BAT_TEMP_FRAME_ID:
-                update_battery_temp(payload, temp_label)
+                update_battery_temp(payload, temp_label, temp_eta_label)
                 # only need one temp frame to update, switch back to BMU/NAV filter to reduce noise
                 _configure_dual_filter(can, BMU_FRAME_ID, NAV_FRAME_ID)
                 print("Switched CAN filter back to BMU/NAV after receiving battery temp frame")
