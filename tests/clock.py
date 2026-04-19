@@ -2,7 +2,7 @@ from micropython import const
 import lcd_bus
 import lvgl as lv
 import time
-import config
+import wifi_config
 
 NTP_HOST = "pool.ntp.org"
 UTC_OFFSET = 3600  # seconds offset from UTC, e.g. 3600 for UTC+1
@@ -66,7 +66,7 @@ def sync_ntp():
         print("NTP sync failed:", e)
 
 if not _sdl:
-    if connect_wifi(config.WIFI_SSID, config.WIFI_PASSWORD):
+    if connect_wifi(wifi_config.WIFI_SSID, wifi_config.WIFI_PASSWORD):
         sync_ntp()
 else:
     UTC_OFFSET = 0 # System clock is already in local time, so no offset needed    
