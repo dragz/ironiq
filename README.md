@@ -4,12 +4,8 @@ Small MicroPython app for ESP32 that talks to the Hyundai/Kia EV M-CAN bus and h
 
 ## What it does
 - Sends the preconditioning toggle frame when the BOT button is pressed.
-- Monitors BMU status and battery temperature CAN frames.
-- Shows a simple LVGL UI with:
-  - command state,
-  - battery temperature,
-  - estimated time to reach 21C,
-  - BMU preconditioning status.
+- Supports multiple LVGL views and switches active view using the KEY button.
+- Allows each module to own its CAN listeners and filter strategy.
 
 ## Hardware and software
 - ESP32 board running MicroPython.
@@ -19,15 +15,30 @@ Small MicroPython app for ESP32 that talks to the Hyundai/Kia EV M-CAN bus and h
 
 ## Run
 1. Copy project files to the device.
-2. Ensure `main.py` imports `ironiq` and calls `ironiq.main()`.
+2. Ensure `main.py` imports `app.main` and calls it.
 3. Reboot the board.
-4. Press BOT to start/stop preconditioning logic.
+4. Press BOT to trigger the action for the active view.
+5. Press KEY to switch views.
 
 ## Files
-- `ironiq.py`: main CAN logic and UI.
-- `main.py`: program entry point.
-- `config.py`: local config values.
+- `main.py`: initialization-only entry point.
+- `app.py`: app orchestration, button polling, and view switching.
+- `can_bus.py`: CAN wrapper, dispatcher, and filter helpers.
+- `module_base.py`: shared module interface (`frame_ids`, `on_frame`, `on_action`, `tick`, and view lifecycle hooks).
+- `module_template.py`: copy-ready module skeleton implementing the base interface.
+- `precond.py`: preconditioning module and view.
+- `can_monitor.py`: second sample view for monitoring CAN data.
+- `nav_debug.py`: sample module that listens only to NAV frames and demonstrates per-module frame/filter ownership.
+- `ui_subjects.py`: Subject/Observer bindings used by UI labels.
+- `ironiq.py`: backward-compatible shim to `app.main()`.
 - `tests/`: helper scripts and experiments.
 
 ## Safety note
 This project sends CAN traffic. Use only on hardware you understand and at your own risk.
+
+## Add a new module quickly
+1. Copy `module_template.py` and rename the class/file.
+2. Update `frame_ids()` with CAN IDs needed by the module.
+3. Build your labels/widgets in `build_view()`.
+4. Implement behavior in `on_action()`, `on_frame()`, and `tick()`.
+5. Add the module to `_modules` in `app.py`.

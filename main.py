@@ -1,4 +1,4 @@
-import ironiq
+#from app import main
 
-ironiq.main()
+#main()
 
