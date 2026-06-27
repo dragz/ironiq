@@ -9,6 +9,7 @@ from can_bus import CanBus
 from precond import PrecondModule
 from can_monitor import CanMonitorModule
 from nav_debug import NavDebugModule
+from seat_and_steering_wheel_warmer import SeatAndSteeringWheelWarmerModule
 
 
 BOT_BUTTON_PIN = 0
@@ -27,12 +28,14 @@ class IroniqApp:
         self._key_was_pressed = False
 
         self._modules = [
+            SeatAndSteeringWheelWarmerModule(self._can),
             PrecondModule(self._can),
             CanMonitorModule(self._can),
             NavDebugModule(self._can),
         ]
         self._active_module_index = None
         self._active_frame_ids = ()
+        self._active_uses_software_filter = False
 
         self._init_ui_shell()
         for module in self._modules:
@@ -74,15 +77,22 @@ class IroniqApp:
     def _activate_module(self, index):
         if self._active_module_index is not None:
             current = self._modules[self._active_module_index]
-            for frame_id in self._active_frame_ids:
-                self._can.unregister_handler(frame_id, current.on_frame)
+            if self._active_uses_software_filter:
+                self._can.unregister_any_handler(current.on_frame)
+            else:
+                for frame_id in self._active_frame_ids:
+                    self._can.unregister_handler(frame_id, current.on_frame)
             current.on_exit()
 
         self._active_module_index = index
         active = self._modules[self._active_module_index]
         self._active_frame_ids = tuple(active.frame_ids())
-        for frame_id in self._active_frame_ids:
-            self._can.register_handler(frame_id, active.on_frame)
+        self._active_uses_software_filter = active.use_software_filter()
+        if self._active_uses_software_filter:
+            self._can.register_any_handler(active.on_frame)
+        else:
+            for frame_id in self._active_frame_ids:
+                self._can.register_handler(frame_id, active.on_frame)
         active.configure_filter(self._can)
         active.on_enter()
         self._view_title.set_text("View: {}".format(active.title))
