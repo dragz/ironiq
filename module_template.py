@@ -67,6 +67,15 @@ class TemplateModule(ViewModule):
         # Example: return (0x123, 0x456)
         return ()
 
+    # Optional: choose explicit hardware filter mode.
+    # def hardware_filter(self):
+    #     return ("dual", 0x123, 0x456)
+    #
+    # def hardware_filter(self):
+    #     # With "single", the module receives all hardware-matched frames and
+    #     # should filter to the desired IDs in on_frame().
+    #     return ("single", 0x400, 0x700)
+
     # Optional: override when you need custom filter logic beyond default behavior.
     # def configure_filter(self, can_bus):
     #     can_bus.set_raw_single(0x123, 0x7FF)
