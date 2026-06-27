@@ -134,6 +134,9 @@ class PrecondModule(ViewModule):
     def frame_ids(self):
         return (BMU_FRAME_ID, NAV_FRAME_ID, BAT_TEMP_FRAME_ID)
 
+    def hardware_filter(self):
+        return ("dual", BMU_FRAME_ID, NAV_FRAME_ID)
+
     def on_action(self):
         if self._bmu_requests_stop(self._bmu_status):
             self._send_toggle(
