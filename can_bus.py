@@ -20,6 +20,7 @@ class CanBus:
             auto_restart=False,
         )
         self._handlers = {}
+        self._any_handlers = []
 
     @property
     def device(self):
@@ -41,6 +42,13 @@ class CanBus:
         if len(callbacks) == 0:
             self._handlers.pop(frame_id)
 
+    def register_any_handler(self, callback):
+        self._any_handlers.append(callback)
+
+    def unregister_any_handler(self, callback):
+        if callback in self._any_handlers:
+            self._any_handlers.remove(callback)
+
     def send(self, payload, frame_id):
         # Driver expects list/tuple payloads.
         return self._dev.send(list(payload), frame_id)
@@ -50,7 +58,10 @@ class CanBus:
             return False
 
         frame_id, is_extended, is_rtr, payload = self._dev.recv()
-        callbacks = self._handlers.get(frame_id, ())
+        callbacks = list(self._handlers.get(frame_id, ()))
+        for callback in self._any_handlers:
+            if callback not in callbacks:
+                callbacks.append(callback)
         for callback in callbacks:
             callback(frame_id, is_extended, is_rtr, payload)
         return True
@@ -59,6 +70,13 @@ class CanBus:
         raw_code = (filt_id & 0x7FF) << 21
         id_mask = (~filt_mask) & 0x7FF
         raw_mask = (id_mask << 21) | 0x001FFFFF
+
+        # Some MicroPython/native builds reject -2147483648 when converting to a
+        # machine word. For single-filter mode, low 21 code bits are don't-care,
+        # so nudging bit 0 keeps filter semantics unchanged.
+        if raw_code == 0x80000000:
+            raw_code |= 0x00000001
+
         args = [_to_signed32(raw_code), _to_signed32(raw_mask)]
         try:
             self._dev.set_filters(0, CAN.FILTER_RAW_SINGLE, args)
