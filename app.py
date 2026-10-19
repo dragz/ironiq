@@ -1,9 +1,16 @@
+import sys
 import time
-from machine import Pin
 import lvgl as lv
 
-import s3lcd_lvgl
-import task_handler
+if sys.platform == "linux":  # unix port, see unix/main.py
+    from hw import Pin, init_display
+else:
+    from machine import Pin
+    import s3lcd_lvgl
+    import task_handler
+
+    def init_display():
+        return s3lcd_lvgl.init(rotation=4), task_handler.TaskHandler(duration=5)
 
 from can_bus import CanBus
 from precond import PrecondModule
@@ -18,8 +25,7 @@ KEY_BUTTON_PIN = 14
 
 class IroniqApp:
     def __init__(self):
-        self._display = s3lcd_lvgl.init(rotation=4)
-        self._task_handler = task_handler.TaskHandler(duration=5)
+        self._display, self._task_handler = init_display()
         self._can = CanBus(tx_pin=17, rx_pin=21, bitrate=500000)
 
         self._bot_button = Pin(BOT_BUTTON_PIN, Pin.IN, Pin.PULL_UP)

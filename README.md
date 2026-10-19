@@ -33,6 +33,7 @@ Small MicroPython app for ESP32 that talks to the Hyundai/Kia EV M-CAN bus and h
 - `ui_subjects.py`: Subject/Observer bindings used by UI labels.
 - `assets/`: car artwork for the heater view (from playground `tools/make_car_assets.py`); copy with `mpremote cp -r assets :`.
 - `ironiq.py`: backward-compatible shim to `app.main()`.
+- `unix/`: run the app on the unix LVGL port (`../upy_lvgl unix/main.py`) with SocketCAN (vcan0) and b/k + Enter as buttons.
 - `tests/`: helper scripts and experiments.
 
 ## Safety note
