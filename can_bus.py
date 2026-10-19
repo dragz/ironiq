@@ -84,13 +84,13 @@ class CanBus:
             self._dev.set_filters(0, CAN.FILTER_RAW_SINGLE, args, False, False)
 
     def set_raw_dual_exact(self, id1, id2):
-        raw_code = (
-            (((id1 & 0x7FF) >> 3) & 0xFF) << 24 |
-            ((id1 & 0x07) << 5) << 16 |
-            (((id2 & 0x7FF) >> 3) & 0xFF) << 8 |
-            ((id2 & 0x07) << 5)
-        )
-        raw_mask = 0x001F001F
+        self.set_raw_dual(id1, 0x7FF, id2, 0x7FF)
+
+    def set_raw_dual(self, id1, mask1, id2, mask2):
+        # Filter 1 compares ID bits 31..21, filter 2 bits 15..5; set mask bits are
+        # don't-care, so the RTR/data bits below each ID are ignored.
+        raw_code = (id1 & 0x7FF) << 21 | (id2 & 0x7FF) << 5
+        raw_mask = ((~mask1) & 0x7FF) << 21 | 0x001F0000 | ((~mask2) & 0x7FF) << 5 | 0x0000001F
         args = [_to_signed32(raw_code), _to_signed32(raw_mask)]
         try:
             self._dev.set_filters(0, CAN.FILTER_RAW_DUAL, args)

@@ -9,7 +9,7 @@ from can_bus import CanBus
 from precond import PrecondModule
 from can_monitor import CanMonitorModule
 from nav_debug import NavDebugModule
-from seat_and_steering_wheel_warmer import SeatAndSteeringWheelWarmerModule
+from dashboard import DashboardModule
 
 
 BOT_BUTTON_PIN = 0
@@ -28,7 +28,7 @@ class IroniqApp:
         self._key_was_pressed = False
 
         self._modules = [
-            SeatAndSteeringWheelWarmerModule(self._can),
+            DashboardModule(self._can),
             PrecondModule(self._can),
             CanMonitorModule(self._can),
             NavDebugModule(self._can),

@@ -26,6 +26,7 @@ Small MicroPython app for ESP32 that talks to the Hyundai/Kia EV M-CAN bus and h
 - `can_bus.py`: CAN wrapper, dispatcher, and filter helpers.
 - `module_base.py`: shared module interface (`frame_ids`, `on_frame`, `on_action`, `tick`, and view lifecycle hooks).
 - `module_template.py`: copy-ready module skeleton implementing the base interface.
+- `dashboard.py`: default view, heaters and preconditioning on one car scene.
 - `precond.py`: preconditioning module and view.
 - `can_monitor.py`: second sample view for monitoring CAN data.
 - `nav_debug.py`: sample module that listens only to NAV frames and demonstrates per-module frame/filter ownership.

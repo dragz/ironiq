@@ -125,7 +125,7 @@ class PrecondModule(ViewModule):
         self._filter_temp_mode = False
         self._filter_switch_seconds = 5
         self._last_filter_switch = time.time()
-        self._command_text.set("Start precond\nPress B")
+        self._command_text.set("Start precond, press B")
         self._command_color.set(color(210, 220, 235))
 
     def on_exit(self):
@@ -160,16 +160,22 @@ class PrecondModule(ViewModule):
             return
 
         if self._filter_temp_mode:
-            self._can.set_raw_dual_exact(BMU_FRAME_ID, NAV_FRAME_ID)
+            self._filter_bmu()
             self._filter_temp_mode = False
             self._filter_switch_seconds = 5
             print("Using dual CAN filter for BMU and NAV frames")
         else:
-            self._can.set_raw_single(BAT_TEMP_FRAME_ID, 0x7FF)
+            self._filter_temp()
             self._filter_temp_mode = True
             self._filter_switch_seconds = 1
             print("Switched CAN filter to listen for battery temperature frames")
         self._last_filter_switch = time.time()
+
+    def _filter_bmu(self):
+        self._can.set_raw_dual_exact(BMU_FRAME_ID, NAV_FRAME_ID)
+
+    def _filter_temp(self):
+        self._can.set_raw_single(BAT_TEMP_FRAME_ID, 0x7FF)
 
     def _send_toggle(self, payload, pending_text, sent_text):
         self._command_text.set(pending_text)
@@ -185,7 +191,7 @@ class PrecondModule(ViewModule):
             self._command_color.set(color(120, 200, 255))
             print("Precond toggle message sent successfully")
         else:
-            self._command_text.set("Command send\nfailed")
+            self._command_text.set("Command send failed")
             self._command_color.set(color(255, 96, 96))
             print("Precond toggle send failed with status:", send_status)
 
@@ -217,7 +223,7 @@ class PrecondModule(ViewModule):
 
         if frame_id == BAT_TEMP_FRAME_ID:
             self._update_battery_temp(payload)
-            self._can.set_raw_dual_exact(BMU_FRAME_ID, NAV_FRAME_ID)
+            self._filter_bmu()
             self._filter_temp_mode = False
             self._filter_switch_seconds = 5
             self._last_filter_switch = time.time()
@@ -230,7 +236,7 @@ class PrecondModule(ViewModule):
 
         status_byte = payload[BMU_STATUS_INDEX]
         if status_byte == BMU_PRECOND_INACTIVE_STATUS:
-            self._bmu_text.set("Precond\nnot active")
+            self._bmu_text.set("Precond not active")
             self._bmu_color.set(color(165, 190, 215))
         elif status_byte == BMU_PRECOND_CHECKING_STATUS:
             self._bmu_text.set("Checking")
@@ -251,7 +257,7 @@ class PrecondModule(ViewModule):
 
         coldest_cell_temp = payload[BAT_TEMP_COLDEST_CELL_INDEX]
         hottest_cell_temp = payload[BAT_TEMP_HOTTEST_CELL_INDEX]
-        self._temp_text.set("{}C / {}C".format(coldest_cell_temp, hottest_cell_temp))
+        self._temp_text.set("{}/{}°C".format(coldest_cell_temp, hottest_cell_temp))
         self._temp_color.set(color(255, 184, 77))
 
         if coldest_cell_temp >= BAT_TARGET_TEMP_C:
