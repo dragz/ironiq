@@ -30,6 +30,7 @@ Small MicroPython app for ESP32 that talks to the Hyundai/Kia EV M-CAN bus and h
 - `can_monitor.py`: second sample view for monitoring CAN data.
 - `nav_debug.py`: sample module that listens only to NAV frames and demonstrates per-module frame/filter ownership.
 - `ui_subjects.py`: Subject/Observer bindings used by UI labels.
+- `assets/`: car artwork for the heater view (from playground `tools/make_car_assets.py`); copy with `mpremote cp -r assets :`.
 - `ironiq.py`: backward-compatible shim to `app.main()`.
 - `tests/`: helper scripts and experiments.
 
