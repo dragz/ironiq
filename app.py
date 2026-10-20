@@ -6,11 +6,11 @@ if sys.platform == "linux":  # unix port, see unix/main.py
     from hw import Pin, init_display
 else:
     from machine import Pin
-    import s3lcd_lvgl
-    import task_handler
+    from lv_tdisplay_s3 import LvDisplay  # needs tdisplay_s3.py too; both from ../playground
 
     def init_display():
-        return s3lcd_lvgl.init(rotation=4), task_handler.TaskHandler(duration=5)
+        disp = LvDisplay(rotation=0)  # portrait 170x320; its lv_utils event loop drives LVGL
+        return disp, disp.loop
 
 from can_bus import CanBus
 from precond import PrecondModule
