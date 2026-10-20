@@ -1,4 +1,4 @@
-# Unix-port stand-ins for the T-Display S3 hardware: SDL window for the panel, terminal keys for the
+# Unix-port stand-ins for the T-Display S3 hardware: SDL window for the panel, b/k keys for the
 # buttons and SocketCAN (vcan0 by default, IRONIQ_CAN=can0 for a real adapter) for the TWAI driver.
 import os
 import select
@@ -24,7 +24,18 @@ class Lvgl:  # lvgl with each missing font_montserrat_N served by the largest bu
 def init_display():
     disp = lv.sdl_window_create(170, 320)
     lv.sdl_window_set_zoom(disp, 2)  # the 170x320 panel is tiny on a desktop
-    return disp, (lv.sdl_mouse_create(), lv_utils.event_loop())
+    return disp, (lv.sdl_mouse_create(), listen_keys(lv.sdl_keyboard_create()), lv_utils.event_loop())
+
+
+def listen_keys(keypad):  # key presses on keypad (the SDL window) count as button presses
+    group = lv.group_create()
+    keypad.set_group(group)
+    sink = lv.obj(lv.layer_sys())  # invisible, always-focused receiver for the key events
+    sink.remove_style_all()
+    sink.set_size(0, 0)
+    group.add_obj(sink)
+    sink.add_event_cb(lambda e: _pressed.add(chr(e.get_key()).lower()), lv.EVENT.KEY, None)
+    return keypad, group, sink
 
 
 class CAN:  # same calls as the micropython-esp32-twai driver that can_bus.py uses
@@ -80,7 +91,7 @@ _stdin = select.poll()
 _stdin.register(sys.stdin, select.POLLIN)
 
 
-class Pin:  # type b or k + Enter in the terminal for one press
+class Pin:  # press b or k in the SDL window, or type it + Enter in the terminal
     IN = PULL_UP = 0
 
     def __init__(self, pin, *_):
