@@ -20,11 +20,11 @@ import CAN  # type: ignore[reportMissingImports]
 
 BITRATE = 500000
 # lilygo T-display S3
-# RX_PIN = 21
-# TX_PIN = 17
+RX_PIN = 21
+TX_PIN = 17
 # seeedstudio xiao s3
-RX_PIN = 7
-TX_PIN = 44
+#RX_PIN = 7
+#TX_PIN = 44
 FILTER_ID = 0x4ED
 FILTER_MASK = 0x700
 
