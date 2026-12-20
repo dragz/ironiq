@@ -21,12 +21,31 @@ from precond_view import PrecondSceneModule
 
 BOT_BUTTON_PIN = 0
 KEY_BUTTON_PIN = 14
+DISPLAY_IDLE_TIMEOUT_MS = 60_000
+
+
+def _ticks_ms():
+    ticks_ms = getattr(time, "ticks_ms", None)
+    if ticks_ms is not None:
+        return ticks_ms()
+    return int(time.monotonic() * 1000)
+
+
+def _ticks_diff(newer, older):
+    ticks_diff = getattr(time, "ticks_diff", None)
+    if ticks_diff is not None:
+        return ticks_diff(newer, older)
+    return newer - older
 
 
 class IroniqApp:
     def __init__(self):
         self._display, self._task_handler = init_display()
         self._can = CanBus(tx_pin=17, rx_pin=21, bitrate=500000)
+        self._can.enable_all_frame_monitoring()
+        self._backlight = None if sys.platform == "linux" else Pin(38, Pin.OUT, value=1)
+        self._display_asleep = False
+        self._last_activity_ms = _ticks_ms()
 
         self._bot_button = Pin(BOT_BUTTON_PIN, Pin.IN, Pin.PULL_UP)
         self._key_button = Pin(KEY_BUTTON_PIN, Pin.IN, Pin.PULL_UP)
@@ -114,22 +133,50 @@ class IroniqApp:
     def _poll_buttons(self):
         bot_is_pressed = self._bot_button.value() == 0
         key_is_pressed = self._key_button.value() == 0
+        bot_pressed = bot_is_pressed and not self._bot_was_pressed
+        key_pressed = key_is_pressed and not self._key_was_pressed
 
-        if bot_is_pressed and not self._bot_was_pressed:
+        if bot_pressed or key_pressed:
+            self._last_activity_ms = _ticks_ms()
+            if self._display_asleep:
+                # The first press wakes the display only; it must not trigger an action.
+                self._set_display_awake(True)
+                self._bot_was_pressed = bot_is_pressed
+                self._key_was_pressed = key_is_pressed
+                return
+
+        if bot_pressed:
             self._active_module().on_action()
 
-        if key_is_pressed and not self._key_was_pressed:
+        if key_pressed:
             self._next_view()
 
         self._bot_was_pressed = bot_is_pressed
         self._key_was_pressed = key_is_pressed
 
+    def _set_display_awake(self, awake):
+        if self._backlight is None:
+            return False
+        self._backlight.value(1 if awake else 0)
+        self._display_asleep = not awake
+        return True
+
     def run(self):
         print("CAN initialized, waiting for messages...")
+        self._last_activity_ms = _ticks_ms()
         while True:
             self._poll_buttons()
             self._active_module().tick()
-            if not self._can.poll():
+            if self._can.poll():
+                self._last_activity_ms = _ticks_ms()
+                if self._display_asleep:
+                    self._set_display_awake(True)
+            else:
+                if (
+                    not self._display_asleep
+                    and _ticks_diff(_ticks_ms(), self._last_activity_ms) >= DISPLAY_IDLE_TIMEOUT_MS
+                ):
+                    self._set_display_awake(False)
                 time.sleep_ms(1)
 
 

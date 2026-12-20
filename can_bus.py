@@ -21,6 +21,7 @@ class CanBus:
         )
         self._handlers = {}
         self._any_handlers = []
+        self._monitor_all_traffic = False
 
     @property
     def device(self):
@@ -53,6 +54,11 @@ class CanBus:
         # Driver expects list/tuple payloads.
         return self._dev.send(list(payload), frame_id)
 
+    def enable_all_frame_monitoring(self):
+        # Keep the hardware filter open so app-level idle detection sees all bus traffic.
+        self.allow_all()
+        self._monitor_all_traffic = True
+
     def poll(self):
         if not self._dev.any():
             return False
@@ -67,6 +73,8 @@ class CanBus:
         return True
 
     def set_raw_single(self, filt_id, filt_mask):
+        if self._monitor_all_traffic:
+            return
         raw_code = (filt_id & 0x7FF) << 21
         id_mask = (~filt_mask) & 0x7FF
         raw_mask = (id_mask << 21) | 0x001FFFFF
@@ -87,6 +95,8 @@ class CanBus:
         self.set_raw_dual(id1, 0x7FF, id2, 0x7FF)
 
     def set_raw_dual(self, id1, mask1, id2, mask2):
+        if self._monitor_all_traffic:
+            return
         # Filter 1 compares ID bits 31..21, filter 2 bits 15..5; set mask bits are
         # don't-care, so the RTR/data bits below each ID are ignored.
         raw_code = (id1 & 0x7FF) << 21 | (id2 & 0x7FF) << 5

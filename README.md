@@ -36,6 +36,10 @@ Small MicroPython app for ESP32 that talks to the Hyundai/Kia EV M-CAN bus and h
 - `unix/`: run the app on the unix LVGL port (`../upy_lvgl unix/main.py`) with SocketCAN (vcan0); b/k keys in the window act as the buttons.
 - `tests/`: helper scripts and experiments.
 
+## Idle display
+
+On the T-Display S3, the app turns off the backlight after 60 seconds without any received CAN frame or local button press. A CAN frame or button press wakes the backlight; the first button press after sleep only wakes the display, so a second press is needed to trigger an action. CAN reception and the app loop stay active, and the backlight is controlled independently of Wi-Fi. To detect silence across the bus, the app keeps the CAN hardware filter open and dispatches frames to registered handlers in software. This app does not configure Wi-Fi or provide a remote-access service; those must be set up separately.
+
 ## Safety note
 This project sends CAN traffic. Use only on hardware you understand and at your own risk.
 
