@@ -26,11 +26,14 @@ Small MicroPython app for ESP32 that talks to the Hyundai/Kia EV M-CAN bus and h
 - `can_bus.py`: CAN wrapper, dispatcher, and filter helpers.
 - `module_base.py`: shared module interface (`frame_ids`, `on_frame`, `on_action`, `tick`, and view lifecycle hooks).
 - `module_template.py`: copy-ready module skeleton implementing the base interface.
+- `precond_view.py`: second view, battery preconditioning on the car scene with a vertical battery gauge.
 - `precond.py`: preconditioning module and view.
 - `can_monitor.py`: second sample view for monitoring CAN data.
 - `nav_debug.py`: sample module that listens only to NAV frames and demonstrates per-module frame/filter ownership.
 - `ui_subjects.py`: Subject/Observer bindings used by UI labels.
+- `assets/`: car artwork for the heater view (from playground `tools/make_car_assets.py`); copy with `mpremote cp -r assets :`.
 - `ironiq.py`: backward-compatible shim to `app.main()`.
+- `unix/`: run the app on the unix LVGL port (`../upy_lvgl unix/main.py`) with SocketCAN (vcan0); b/k keys in the window act as the buttons.
 - `tests/`: helper scripts and experiments.
 
 ## Safety note

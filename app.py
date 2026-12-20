@@ -1,15 +1,22 @@
+import sys
 import time
-from machine import Pin
 import lvgl as lv
 
-import s3lcd_lvgl
-import task_handler
+if sys.platform == "linux":  # unix port, see unix/main.py
+    from hw import Pin, init_display
+else:
+    from machine import Pin
+    from lv_tdisplay_s3 import LvDisplay  # needs tdisplay_s3.py too; both from ../playground
+
+    def init_display():
+        disp = LvDisplay(rotation=0)  # portrait 170x320; its lv_utils event loop drives LVGL
+        return disp, disp.loop
 
 from can_bus import CanBus
-from precond import PrecondModule
 from can_monitor import CanMonitorModule
 from nav_debug import NavDebugModule
 from seat_and_steering_wheel_warmer import SeatAndSteeringWheelWarmerModule
+from precond_view import PrecondSceneModule
 
 
 BOT_BUTTON_PIN = 0
@@ -18,8 +25,7 @@ KEY_BUTTON_PIN = 14
 
 class IroniqApp:
     def __init__(self):
-        self._display = s3lcd_lvgl.init(rotation=4)
-        self._task_handler = task_handler.TaskHandler(duration=5)
+        self._display, self._task_handler = init_display()
         self._can = CanBus(tx_pin=17, rx_pin=21, bitrate=500000)
 
         self._bot_button = Pin(BOT_BUTTON_PIN, Pin.IN, Pin.PULL_UP)
@@ -29,7 +35,7 @@ class IroniqApp:
 
         self._modules = [
             SeatAndSteeringWheelWarmerModule(self._can),
-            PrecondModule(self._can),
+            PrecondSceneModule(self._can),
             CanMonitorModule(self._can),
             NavDebugModule(self._can),
         ]
