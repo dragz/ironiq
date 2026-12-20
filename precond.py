@@ -257,6 +257,8 @@ class PrecondModule(ViewModule):
 
         coldest_cell_temp = payload[BAT_TEMP_COLDEST_CELL_INDEX]
         hottest_cell_temp = payload[BAT_TEMP_HOTTEST_CELL_INDEX]
+        coldest_cell_temp = self._signed_byte(coldest_cell_temp)
+        hottest_cell_temp = self._signed_byte(hottest_cell_temp)
         self._temp_text.set("{}/{}°C".format(coldest_cell_temp, hottest_cell_temp))
         self._temp_color.set(color(255, 184, 77))
 
@@ -274,6 +276,10 @@ class PrecondModule(ViewModule):
                 hottest_cell_temp,
             )
         )
+
+    @staticmethod
+    def _signed_byte(value):
+        return value - 256 if value >= 128 else value
 
     @staticmethod
     def _send_ok(status):

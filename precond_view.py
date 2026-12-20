@@ -77,7 +77,8 @@ class PrecondSceneModule(PrecondModule):
         super()._update_battery_temp(payload)
         if len(payload) < 2:
             return
-        t = min(payload[BAT_TEMP_COLDEST_CELL_INDEX] / BAT_TARGET_TEMP_C, 1)
+        coldest_cell_temp = self._signed_byte(payload[BAT_TEMP_COLDEST_CELL_INDEX])
+        t = max(min(coldest_cell_temp / BAT_TARGET_TEMP_C, 1), 0)
         full = BATT[3] - 2 * FILL_INSET
         fh = max(int(full * t), 4)  # a sliver stays visible when the battery is at 0 C
         self._fill.set_pos(BATT[0] + FILL_INSET, BATT[1] + FILL_INSET + full - fh)
