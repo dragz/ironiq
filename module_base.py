@@ -10,6 +10,10 @@ class ViewModule:
     def frame_ids(self):
         return ()
 
+    def background_frame_ids(self):
+        # Passive listeners remain registered while another view is active.
+        return ()
+
     def hardware_filter(self):
         # Return one of:
         #   ("dual", frame_id_1, frame_id_2)
@@ -76,6 +80,9 @@ class ViewModule:
         pass
 
     def on_frame(self, frame_id, is_extended, is_rtr, payload):
+        pass
+
+    def on_background_frame(self, frame_id, is_extended, is_rtr, payload):
         pass
 
     def tick(self):

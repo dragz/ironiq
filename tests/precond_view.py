@@ -27,6 +27,11 @@ mod.build_view(lv.obj(scr))
 assert not mod.use_software_filter()
 mod.configure_filter(can)
 assert can.filters[-1] == (0x2AD, 0x4ED)  # BMU + NAV
+filters_before = len(can.filters)
+mod.on_background_frame(0x152, False, False, bytes((7, 9)))
+assert len(can.filters) == filters_before  # passive updates must not change CAN filters
+assert mod._temp_text.get() == "7/9°C"
+assert mod._eta_text.get() == "~42 min to 21C"
 mod.on_enter()
 mod.on_frame(0x152, False, False, bytes((7, 9)))  # coldest/hottest cell, a third of the way to 21 C
 assert can.filters[-1] == (0x2AD, 0x4ED)  # back to BMU after the temp frame

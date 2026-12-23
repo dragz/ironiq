@@ -1,5 +1,7 @@
 import CAN  # type: ignore[reportMissingImports]
 
+RX_QUEUE_LENGTH = 256
+
 
 def _to_signed32(value):
     value &= 0xFFFFFFFF
@@ -18,6 +20,7 @@ class CanBus:
             mode=CAN.NORMAL,
             bitrate=bitrate,
             auto_restart=False,
+            rx_queue=RX_QUEUE_LENGTH,
         )
         self._handlers = {}
         self._any_handlers = []
@@ -55,7 +58,7 @@ class CanBus:
         return self._dev.send(list(payload), frame_id)
 
     def enable_all_frame_monitoring(self):
-        # Keep the hardware filter open so app-level idle detection sees all bus traffic.
+        # Keep the hardware filter open for background and active-view listeners.
         self.allow_all()
         self._monitor_all_traffic = True
 

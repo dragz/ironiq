@@ -43,6 +43,8 @@ class PrecondModule(ViewModule):
 
         self._precond_starting = False
         self._bmu_status = None
+        self._active = False
+        self._last_temp_pair = None
 
         self._filter_temp_mode = False
         self._filter_switch_seconds = 5
@@ -121,6 +123,7 @@ class PrecondModule(ViewModule):
         self.set_view_visible(self._root, is_visible, lv.obj.FLAG.HIDDEN)
 
     def on_enter(self):
+        self._active = True
         self._set_visible(True)
         self._filter_temp_mode = False
         self._filter_switch_seconds = 5
@@ -129,10 +132,22 @@ class PrecondModule(ViewModule):
         self._command_color.set(color(210, 220, 235))
 
     def on_exit(self):
+        self._active = False
         self._set_visible(False)
 
     def frame_ids(self):
         return (BMU_FRAME_ID, NAV_FRAME_ID, BAT_TEMP_FRAME_ID)
+
+    def background_frame_ids(self):
+        return (BAT_TEMP_FRAME_ID,)
+
+    def on_background_frame(self, frame_id, is_extended, is_rtr, payload):
+        # The active handler already processes these frames. While inactive,
+        # only update temperature; never alter filters or send CAN messages.
+        if self._active or is_extended or is_rtr or len(payload) < 2:
+            return
+        if (payload[0], payload[1]) != self._last_temp_pair:
+            self._update_battery_temp(payload)
 
     def hardware_filter(self):
         return ("dual", BMU_FRAME_ID, NAV_FRAME_ID)
@@ -196,15 +211,6 @@ class PrecondModule(ViewModule):
             print("Precond toggle send failed with status:", send_status)
 
     def on_frame(self, frame_id, is_extended, is_rtr, payload):
-        print(
-            "Received CAN message: ID={:03X} ext={} rtr={} data={}".format(
-                frame_id,
-                is_extended,
-                is_rtr,
-                list(bytes(payload)),
-            )
-        )
-
         if frame_id == BMU_FRAME_ID:
             self._bmu_status = self._update_precond_status(payload)
             if self._bmu_requests_stop(self._bmu_status):
@@ -222,12 +228,12 @@ class PrecondModule(ViewModule):
             return
 
         if frame_id == BAT_TEMP_FRAME_ID:
-            self._update_battery_temp(payload)
+            if len(payload) < 2 or (payload[0], payload[1]) != self._last_temp_pair:
+                self._update_battery_temp(payload)
             self._filter_bmu()
             self._filter_temp_mode = False
             self._filter_switch_seconds = 5
             self._last_filter_switch = time.time()
-            print("Switched CAN filter back to BMU/NAV after receiving battery temp frame")
 
     def _update_precond_status(self, payload):
         if len(payload) < BMU_STATUS_INDEX + 1:
@@ -247,7 +253,8 @@ class PrecondModule(ViewModule):
         else:
             self._bmu_text.set("Unknown")
             self._bmu_color.set(color(255, 150, 90))
-            print("Received BMU message with unknown precond status: 0x{:02X}".format(status_byte))
+            if status_byte != self._bmu_status:
+                print("Received BMU message with unknown precond status: 0x{:02X}".format(status_byte))
         return status_byte
 
     def _update_battery_temp(self, payload):
@@ -255,6 +262,7 @@ class PrecondModule(ViewModule):
             print("Received battery temperature message with insufficient length:", list(bytes(payload)))
             return
 
+        self._last_temp_pair = (payload[0], payload[1])
         coldest_cell_temp = payload[BAT_TEMP_COLDEST_CELL_INDEX]
         hottest_cell_temp = payload[BAT_TEMP_HOTTEST_CELL_INDEX]
         coldest_cell_temp = self._signed_byte(coldest_cell_temp)

@@ -15,7 +15,7 @@ else:
 from can_bus import CanBus
 from can_monitor import CanMonitorModule
 from nav_debug import NavDebugModule
-from seat_and_steering_wheel_warmer import SeatAndSteeringWheelWarmerModule
+from seat_and_steering_wheel_warmer import SeatAndSteeringWheelWarmerModule, WARMERS
 from precond_view import PrecondSceneModule
 from wifi_manager import WiFiManager
 from wifi_settings import WiFiSettingsModule
@@ -24,6 +24,7 @@ from wifi_settings import WiFiSettingsModule
 BOT_BUTTON_PIN = 0
 KEY_BUTTON_PIN = 14
 DISPLAY_IDLE_TIMEOUT_MS = 60_000
+CAN_POLL_BATCH_SIZE = 32
 
 
 def _ticks_ms():
@@ -49,6 +50,8 @@ class IroniqApp:
         self._backlight = None if sys.platform == "linux" else Pin(38, Pin.OUT, value=1)
         self._display_asleep = False
         self._last_activity_ms = _ticks_ms()
+        for frame_id in set(cfg["frame_id"] for cfg in WARMERS.values()):
+            self._can.register_handler(frame_id, self._on_heater_activity)
 
         self._bot_button = Pin(BOT_BUTTON_PIN, Pin.IN, Pin.PULL_UP)
         self._key_button = Pin(KEY_BUTTON_PIN, Pin.IN, Pin.PULL_UP)
@@ -69,6 +72,8 @@ class IroniqApp:
         self._init_ui_shell()
         for module in self._modules:
             module.build_view(self._content)
+            for frame_id in module.background_frame_ids():
+                self._can.register_handler(frame_id, module.on_background_frame)
 
         self._init_footer()
         self._activate_module(0)
@@ -139,17 +144,14 @@ class IroniqApp:
         key_is_pressed = self._key_button.value() == 0
         bot_pressed = bot_is_pressed and not self._bot_was_pressed
         key_pressed = key_is_pressed and not self._key_was_pressed
+        woke_display = self._display_asleep and (bot_pressed or key_pressed)
 
         if bot_pressed or key_pressed:
             self._last_activity_ms = _ticks_ms()
-            if self._display_asleep:
-                # The first press wakes the display only; it must not trigger an action.
+            if woke_display:
                 self._set_display_awake(True)
-                self._bot_was_pressed = bot_is_pressed
-                self._key_was_pressed = key_is_pressed
-                return
 
-        if bot_pressed:
+        if bot_pressed and not woke_display:
             self._active_module().on_action()
 
         if key_pressed:
@@ -165,6 +167,13 @@ class IroniqApp:
         self._display_asleep = not awake
         return True
 
+    def _on_heater_activity(self, frame_id, is_extended, is_rtr, payload):
+        if is_extended or is_rtr:
+            return
+        self._last_activity_ms = _ticks_ms()
+        if self._display_asleep:
+            self._set_display_awake(True)
+
     def run(self):
         print("CAN initialized, waiting for messages...")
         self._wifi.start()
@@ -173,16 +182,17 @@ class IroniqApp:
             self._poll_buttons()
             self._active_module().tick()
             self._wifi.tick()
-            if self._can.poll():
-                self._last_activity_ms = _ticks_ms()
-                if self._display_asleep:
-                    self._set_display_awake(True)
-            else:
-                if (
-                    not self._display_asleep
-                    and _ticks_diff(_ticks_ms(), self._last_activity_ms) >= DISPLAY_IDLE_TIMEOUT_MS
-                ):
-                    self._set_display_awake(False)
+            received = False
+            for _ in range(CAN_POLL_BATCH_SIZE):
+                if not self._can.poll():
+                    break
+                received = True
+            if (
+                not self._display_asleep
+                and _ticks_diff(_ticks_ms(), self._last_activity_ms) >= DISPLAY_IDLE_TIMEOUT_MS
+            ):
+                self._set_display_awake(False)
+            if not received:
                 time.sleep_ms(1)
 
 
