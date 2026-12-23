@@ -71,6 +71,10 @@ Alternatively, store the hexadecimal key in a local file readable only by your u
 ## Safety note
 This project sends CAN traffic. Use only on hardware you understand and at your own risk.
 
+## Local CAN integration test
+
+From the project directory, run `.venv/bin/python tests/local_can_runner.py` on Linux with `unshare`, user namespaces and virtual CAN available. The runner creates `vcan0` in a private network namespace, runs the Unix LVGL app headlessly against the local BMU simulator, and checks the start/stop frames, BMU progress and rendered status. It never uses a vehicle CAN interface. The simulator models the expected messages; a passing test does not establish how the ESP32 driver or an actual vehicle behaves.
+
 ## Add a new module quickly
 1. Copy `module_template.py` and rename the class/file.
 2. Update `frame_ids()` with CAN IDs needed by the module.
