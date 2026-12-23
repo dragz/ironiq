@@ -17,6 +17,8 @@ from can_monitor import CanMonitorModule
 from nav_debug import NavDebugModule
 from seat_and_steering_wheel_warmer import SeatAndSteeringWheelWarmerModule
 from precond_view import PrecondSceneModule
+from wifi_manager import WiFiManager
+from wifi_settings import WiFiSettingsModule
 
 
 BOT_BUTTON_PIN = 0
@@ -43,6 +45,7 @@ class IroniqApp:
         self._display, self._task_handler = init_display()
         self._can = CanBus(tx_pin=17, rx_pin=21, bitrate=500000)
         self._can.enable_all_frame_monitoring()
+        self._wifi = WiFiManager()
         self._backlight = None if sys.platform == "linux" else Pin(38, Pin.OUT, value=1)
         self._display_asleep = False
         self._last_activity_ms = _ticks_ms()
@@ -57,6 +60,7 @@ class IroniqApp:
             PrecondSceneModule(self._can),
             CanMonitorModule(self._can),
             NavDebugModule(self._can),
+            WiFiSettingsModule(self._can, self._wifi),
         ]
         self._active_module_index = None
         self._active_frame_ids = ()
@@ -163,10 +167,12 @@ class IroniqApp:
 
     def run(self):
         print("CAN initialized, waiting for messages...")
+        self._wifi.start()
         self._last_activity_ms = _ticks_ms()
         while True:
             self._poll_buttons()
             self._active_module().tick()
+            self._wifi.tick()
             if self._can.poll():
                 self._last_activity_ms = _ticks_ms()
                 if self._display_asleep:

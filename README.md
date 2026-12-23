@@ -38,7 +38,29 @@ Small MicroPython app for ESP32 that talks to the Hyundai/Kia EV M-CAN bus and h
 
 ## Idle display
 
-On the T-Display S3, the app turns off the backlight after 60 seconds without any received CAN frame or local button press. A CAN frame or button press wakes the backlight; the first button press after sleep only wakes the display, so a second press is needed to trigger an action. CAN reception and the app loop stay active, and the backlight is controlled independently of Wi-Fi. To detect silence across the bus, the app keeps the CAN hardware filter open and dispatches frames to registered handlers in software. This app does not configure Wi-Fi or provide a remote-access service; those must be set up separately.
+On the T-Display S3, the app turns off the backlight after 60 seconds without any received CAN frame or local button press. A CAN frame or button press wakes the backlight; the first button press after sleep only wakes the display, so a second press is needed to trigger an action. CAN reception and the app loop stay active, and the backlight is controlled independently of Wi-Fi. To detect silence across the bus, the app keeps the CAN hardware filter open and dispatches frames to registered handlers in software.
+
+## Wi-Fi setup
+
+Copy `wifi_config.example.py` to `wifi_config.py`, then replace the sample values in `WIFI_NETWORKS` with the approved `(SSID, password)` pairs in priority order. Keep `wifi_config.py` local: it is excluded from Git so credentials are not committed. Copy that local file to the device alongside the app. At startup, the app activates the station interface and tries each listed network in order. Connection attempts are non-blocking; each has a 15-second timeout, and the list is retried every 30 seconds if none connect. The manager only calls `connect()` for entries in this list and continues retrying while the app loop runs.
+
+Use KEY to navigate to the Wi-Fi view and BOT to toggle Wi-Fi. The ON/OFF preference is saved in ESP32 NVS and restored after reboot. If the network list is empty, the view displays a setup warning; the preference can still be changed, but there is no network to connect to.
+
+## Optional remote execution
+
+Remote execution is **disabled by default**. It grants anyone with the key unrestricted access to the device, including its files and CAN hardware. Use only on a trusted, isolated network; do not expose the port to the internet. Executed statements run on the app's main thread: a slow or infinite statement can stop CAN polling and the UI indefinitely. The 15-second connection timeout cannot interrupt running code. Output may also appear on the device's serial console. Do not enable this while safe operation depends on the device responding.
+
+To enable it, generate a unique random 32-byte key with `openssl rand -hex 32`, and set `REMOTE_EXEC_PSK = bytes.fromhex("<64 hex characters>")` in the local, untracked `wifi_config.py`. Optionally set `REMOTE_EXEC_PORT` (default 8267). Copy `remote_exec.py` and the configuration to the device. Keep the key secret and rotate it if exposed. Setting Wi-Fi OFF or losing the connection closes the listener and current client; reconnecting starts it again.
+
+The device firmware must expose `tls.SSLContext.server_psk_keys`, support `os.dupterm`, and enable compatible TLS-PSK cipher suites. The service uses the native `tls` module, not the `ssl` compatibility wrapper. If TLS-PSK is missing, the service logs an error and stays disabled; it never falls back to plaintext. Use a firmware build with TLS-PSK support. The client requires Python 3.13 or later built with OpenSSL PSK support. From Linux, for example:
+
+````sh
+printf 'print("hello")\n' | python3 remote_client.py DEVICE_IP
+````
+
+Enter the same 64 hexadecimal key characters at the hidden prompt. For multiline statements, pipe a Python source file into the client. Each connection executes one UTF-8 request in a fresh namespace and returns printed output or a traceback, not the value of an expression unless it is printed. The wire protocol is TLS-PSK with identity `ironiq`, followed by a four-byte big-endian request length and source bytes; the response uses the same length-prefix format. Requests are limited to 4096 bytes and output is truncated after 16384 bytes. It is not a sandbox, and arbitrary code can change or bypass these limits.
+
+Alternatively, store the hexadecimal key in a local file readable only by your user (`chmod 600 .remote_exec.key`) and pass `--key-file .remote_exec.key` instead of entering it at the prompt. This file is excluded from Git. Keep it and device configuration backups private.
 
 ## Safety note
 This project sends CAN traffic. Use only on hardware you understand and at your own risk.
