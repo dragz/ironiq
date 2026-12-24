@@ -1,7 +1,7 @@
 import lvgl as lv
 
 from ui_subjects import Subject, LabelBinding, color
-from precond import BMU_FRAME_ID, BAT_TEMP_FRAME_ID
+from precond import BMU_FRAME_ID, BAT_TEMP_FRAME_ID, PrecondModule
 from module_base import ViewModule
 
 
@@ -101,7 +101,8 @@ class CanMonitorModule(ViewModule):
 
         if frame_id == BAT_TEMP_FRAME_ID:
             if len(payload) > 1:
-                self._temp_text.set("BAT {}C / {}C".format(payload[0], payload[1]))
+                self._temp_text.set("BAT {}C / {}C".format(
+                    PrecondModule._signed_byte(payload[0]), PrecondModule._signed_byte(payload[1])))
                 self._temp_color.set(color(80, 235, 120))
             else:
                 self._temp_text.set("BAT frame too short")

@@ -105,6 +105,11 @@ class TemperatureViewTests(unittest.TestCase):
         self.app._can.device.enqueue(frame_id, data)
         self.assertTrue(self.app._can.poll())
 
+    def test_monitor_shows_negative_temperatures(self):
+        self.app._activate_module(2)
+        self.receive(0x152, (0xFB, 0xFE))
+        self.assertEqual(self.monitor._temp_text.get(), "BAT -5C / -2C")
+
     def test_temperature_and_eta_survive_view_switches(self):
         self.app._activate_module(2)
         self.receive(0x152, (7, 9))
