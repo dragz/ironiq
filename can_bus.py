@@ -1,6 +1,6 @@
 import CAN  # type: ignore[reportMissingImports]
 
-RX_QUEUE_LENGTH = 256
+RX_QUEUE_LENGTH = 1024
 
 
 def _to_signed32(value):

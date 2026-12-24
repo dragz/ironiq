@@ -40,7 +40,7 @@ Small MicroPython app for ESP32 that talks to the Hyundai/Kia EV M-CAN bus and h
 
 On the T-Display S3, the app turns off the backlight after 60 seconds without a local button press or a standard, non-RTR heater frame (`0x496`, `0x475`, `0x438`, `0x453`, or `0x418`). Those heater frames wake the backlight; other CAN traffic does not reset the idle timer or wake the display. The KEY button wakes the backlight and switches views on the same press; BOT wakes the display only, so it cannot accidentally trigger a module action. CAN reception and the app loop stay active, and the backlight is controlled independently of Wi-Fi. The CAN hardware filter remains open so BMU, navigation, temperature and other view listeners continue receiving their frames.
 
-Because all bus traffic enters the receive queue, the app configures a 256-frame TWAI receive buffer and processes up to 32 frames per loop iteration before servicing the UI and Wi-Fi again. A sustained high bus load or a long-running operation can still overflow the buffer; inspect the driver's `info()` receive-missed counter when diagnosing missing frames.
+Because all bus traffic enters the receive queue, the app configures a 1024-frame TWAI receive buffer and processes up to 32 frames per loop iteration before servicing the UI and Wi-Fi again. A sustained high bus load or a long-running operation can still overflow the buffer; inspect the driver's `info()` receive-missed counter when diagnosing missing frames.
 
 ## Preconditioning temperature
 
