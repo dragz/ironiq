@@ -128,7 +128,7 @@ class PrecondModule(ViewModule):
         self._filter_temp_mode = False
         self._filter_switch_seconds = 5
         self._last_filter_switch = time.time()
-        self._command_text.set("Start precond, press B")
+        self._command_text.set("Press B to start")
         self._command_color.set(color(210, 220, 235))
 
     def on_exit(self):
@@ -206,7 +206,7 @@ class PrecondModule(ViewModule):
             self._command_color.set(color(120, 200, 255))
             print("Precond toggle message sent successfully")
         else:
-            self._command_text.set("Command send failed")
+            self._command_text.set("Send failed")
             self._command_color.set(color(255, 96, 96))
             print("Precond toggle send failed with status:", send_status)
 
@@ -214,7 +214,7 @@ class PrecondModule(ViewModule):
         if frame_id == BMU_FRAME_ID:
             self._bmu_status = self._update_precond_status(payload)
             if self._bmu_requests_stop(self._bmu_status):
-                self._command_text.set("Press B to stop precond")
+                self._command_text.set("Press B to stop")
                 self._command_color.set(color(210, 220, 235))
             return
 
@@ -242,7 +242,7 @@ class PrecondModule(ViewModule):
 
         status_byte = payload[BMU_STATUS_INDEX]
         if status_byte == BMU_PRECOND_INACTIVE_STATUS:
-            self._bmu_text.set("Precond not active")
+            self._bmu_text.set("Not active")
             self._bmu_color.set(color(165, 190, 215))
         elif status_byte == BMU_PRECOND_CHECKING_STATUS:
             self._bmu_text.set("Checking")

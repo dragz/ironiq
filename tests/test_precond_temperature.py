@@ -154,11 +154,11 @@ class TemperatureViewTests(unittest.TestCase):
             self.app._can.poll()
         self.assertEqual(can.missed, 0)
         self.assertEqual(self.precond._bmu_text.get(), "Checking")
-        self.assertEqual(self.precond._command_text.get(), "Press B to stop precond")
+        self.assertEqual(self.precond._command_text.get(), "Press B to stop")
         self.receive(0x2AD, (0, 0x15))
         self.assertEqual(self.precond._bmu_text.get(), "Active")
         self.receive(0x2AD, (0, 0x01))
-        self.assertEqual(self.precond._bmu_text.get(), "Precond not active")
+        self.assertEqual(self.precond._bmu_text.get(), "Not active")
         self.assertEqual(can.sent, [])
 
     def test_repeated_bmu_frames_do_not_log_each_frame(self):

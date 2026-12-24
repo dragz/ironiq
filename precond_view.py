@@ -66,7 +66,7 @@ class PrecondSceneModule(PrecondModule):
             lb = lv.label(self._root)
             lb.set_style_text_font(font, 0)
             lb.set_style_text_align(lv.TEXT_ALIGN.CENTER, 0)
-            lb.set_long_mode(lv.label.LONG_MODE.SCROLL_CIRCULAR)  # long commands scroll instead of wrapping
+            lb.set_long_mode(lv.label.LONG_MODE.CLIP)  # never scroll: constant redraws starve CAN polling
             lb.set_pos(20, STATUS_Y + 24 * i)
             lb.set_width(130)
             LabelBinding(lb, text, text_color)

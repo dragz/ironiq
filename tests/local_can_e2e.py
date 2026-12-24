@@ -88,7 +88,7 @@ def drive_buttons():
         assert checked_render, "Checking was never rendered"
         assert_status_rendered()
         print("Active status rendered")
-        assert view._command_text.get() == "Press B to stop precond", command_history
+        assert view._command_text.get() == "Press B to stop", command_history
         button.pressed = True
         phase = 3
     elif phase == 3:
